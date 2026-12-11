@@ -37,6 +37,16 @@ class AuthTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("email", response.data)
 
+    def test_registration_without_password_confirm_succeeds(self):
+        """password_confirm yuborilmasa ham ro'yxatdan o'tish muvaffaqiyatli bo'ladi."""
+        payload = self.valid_payload.copy()
+        payload.pop("password_confirm")
+        payload["email"] = "noconfirm@example.com"
+        response = self.client.post(self.register_url, payload)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["email"], "noconfirm@example.com")
+        self.assertTrue(User.objects.filter(email="noconfirm@example.com").exists())
+
     def test_registration_password_mismatch_fails(self):
         """Parollar mos kelmasa ro'yxatdan o'tish rad etiladi."""
         payload = self.valid_payload.copy()
@@ -58,7 +68,7 @@ class AuthTests(APITestCase):
         self.assertFalse(created_user.is_staff)
 
     def test_login_and_token_generation(self):
-        """To'g'ri ma'lumot bilan login qilib token olinadi."""
+        """To'g'ri ma'lumot bilan login qilib token va user ma'lumoti olinadi."""
         self.client.post(self.register_url, self.valid_payload)
         login_data = {
             "email": self.valid_payload["email"],
@@ -68,6 +78,39 @@ class AuthTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn("access", response.data)
         self.assertIn("refresh", response.data)
+        self.assertIn("user", response.data)
+        self.assertEqual(response.data["user"]["email"], self.valid_payload["email"])
+        self.assertFalse(response.data["user"]["is_telegram_linked"])
+
+    def test_token_refresh_for_deleted_user_returns_401(self):
+        """O'chirilgan foydalanuvchi refresh tokeni 500 o'rniga 401 qaytaradi."""
+        self.client.post(self.register_url, self.valid_payload)
+        login_res = self.client.post(
+            self.login_url,
+            {
+                "email": self.valid_payload["email"],
+                "password": self.valid_payload["password"],
+            },
+        )
+        refresh_token = login_res.data["refresh"]
+        User.objects.filter(email=self.valid_payload["email"]).delete()
+
+        res = self.client.post("/api/v1/auth/token/refresh/", {"refresh": refresh_token})
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_login_succeeds_even_with_stale_bearer_header(self):
+        """Eskirgan Authorization Bearer headeri bo'lsa ham login 200 qaytaradi."""
+        self.client.post(self.register_url, self.valid_payload)
+        res = self.client.post(
+            self.login_url,
+            {
+                "email": self.valid_payload["email"],
+                "password": self.valid_payload["password"],
+            },
+            HTTP_AUTHORIZATION="Bearer invalid.stale.token",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn("access", res.data)
 
     def test_me_endpoint_requires_auth(self):
         """Login qilmagan foydalanuvchi /auth/me/ ga kira olmaydi."""

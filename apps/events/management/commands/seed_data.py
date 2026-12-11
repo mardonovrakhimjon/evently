@@ -1,3 +1,4 @@
+import os
 from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
@@ -8,10 +9,41 @@ User = get_user_model()
 
 
 class Command(BaseCommand):
-    help = "Test uchun namunaviy ma'lumotlar yaratish (2 admin, 10 user, 15 tadbir)"
+    help = "Test uchun namunaviy ma'lumotlar yaratish (adminlar, userlar, 15 tadbir)"
 
     def handle(self, *args, **options):
         self.stdout.write("Namunaviy ma'lumotlar yaratilmoqda...")
+
+        # 0. .env / UI test hisoblari
+        env_admin_email = os.getenv("ADMIN_EMAIL", "admin@example.com")
+        env_admin_password = os.getenv("ADMIN_PASSWORD", "Admin12345!")
+        default_admin, _ = User.objects.get_or_create(
+            email=env_admin_email,
+            defaults={
+                "first_name": "Asosiy",
+                "last_name": "Admin",
+                "role": User.Role.ADMIN,
+                "is_staff": True,
+                "is_superuser": True,
+            },
+        )
+        default_admin.role = User.Role.ADMIN
+        default_admin.is_staff = True
+        default_admin.is_superuser = True
+        default_admin.set_password(env_admin_password)
+        default_admin.save()
+
+        test_user, _ = User.objects.get_or_create(
+            email="testuser@example.com",
+            defaults={
+                "first_name": "Test",
+                "last_name": "Foydalanuvchi",
+                "phone_number": "+998901234500",
+                "role": User.Role.USER,
+            },
+        )
+        test_user.set_password("User12345!")
+        test_user.save()
 
         # 1. Admins
         admin1, _ = User.objects.get_or_create(

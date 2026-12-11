@@ -25,13 +25,29 @@ while True:
 END
 fi
 
-# Run migrations
-echo "Migratsiyalar qo'llanilmoqda..."
-python manage.py migrate --noinput
+if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
+    # Run migrations
+    echo "Migratsiyalar qo'llanilmoqda..."
+    python manage.py migrate --noinput
 
-# Collect static files
-echo "Statik fayllar to'planmoqda..."
-python manage.py collectstatic --noinput || true
+    # Collect static files
+    echo "Statik fayllar to'planmoqda..."
+    python manage.py collectstatic --noinput || true
+
+    # Ensure initial admin user exists from .env
+    python - <<'END'
+import os, django
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+django.setup()
+from django.contrib.auth import get_user_model
+User = get_user_model()
+email = os.getenv("ADMIN_EMAIL")
+password = os.getenv("ADMIN_PASSWORD")
+if email and password and not User.objects.filter(email=email).exists():
+    User.objects.create_superuser(email=email, password=password, first_name="Asosiy", last_name="Admin")
+    print(f"Boshlang'ich admin yaratildi: {email}")
+END
+fi
 
 echo "Tayyorgarlik yakunlandi. Asosiy jarayon ishga tushirilmoqda: $@"
 exec "$@"

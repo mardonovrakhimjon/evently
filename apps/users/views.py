@@ -1,3 +1,4 @@
+from django.contrib.auth import get_user_model
 from drf_spectacular.utils import extend_schema, OpenApiResponse
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
@@ -13,6 +14,8 @@ from .serializers import (
     CustomTokenObtainPairSerializer,
 )
 
+User = get_user_model()
+
 
 @extend_schema(
     tags=["Auth"],
@@ -25,6 +28,7 @@ from .serializers import (
     },
 )
 class RegisterView(generics.CreateAPIView):
+    authentication_classes = []
     permission_classes = [permissions.AllowAny]
     serializer_class = UserRegisterSerializer
 
@@ -42,6 +46,7 @@ class RegisterView(generics.CreateAPIView):
     description="Email va parol orqali access va refresh token olish.",
 )
 class LoginView(TokenObtainPairView):
+    authentication_classes = []
     permission_classes = [permissions.AllowAny]
     serializer_class = CustomTokenObtainPairSerializer
 
@@ -52,7 +57,20 @@ class LoginView(TokenObtainPairView):
     description="Mavjud refresh token orqali yangi access token olish.",
 )
 class TokenRefreshView(BaseTokenRefreshView):
+    authentication_classes = []
     permission_classes = [permissions.AllowAny]
+
+    def post(self, request, *args, **kwargs):
+        try:
+            return super().post(request, *args, **kwargs)
+        except User.DoesNotExist:
+            return Response(
+                {
+                    "detail": "Foydalanuvchi topilmadi yoki refresh token yaroqsiz.",
+                    "code": "token_not_valid",
+                },
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
 
 
 @extend_schema(

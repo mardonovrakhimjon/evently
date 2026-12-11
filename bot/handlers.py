@@ -14,7 +14,8 @@ async def handle_start(message: Message, command: CommandStart):
     logger.info(f"Received /start command from {message.from_user.id} with token: {token}")
 
     if token:
-        success, msg = await confirm_telegram_link(token, message.chat.id)
+        username = message.from_user.username if message.from_user else None
+        success, msg = await confirm_telegram_link(token, message.chat.id, username)
         if success:
             await message.answer(
                 "✅ <b>Hisobingiz muvaffaqiyatli bog‘landi!</b>\n\n"

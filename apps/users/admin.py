@@ -12,6 +12,7 @@ class UserAdmin(BaseUserAdmin):
         "last_name",
         "role",
         "phone_number",
+        "telegram_username",
         "telegram_chat_id",
         "is_staff",
         "is_active",
@@ -30,6 +31,7 @@ class UserAdmin(BaseUserAdmin):
                     "last_name",
                     "phone_number",
                     "role",
+                    "telegram_username",
                     "telegram_chat_id",
                     "telegram_link_token",
                 )

@@ -117,3 +117,53 @@ class NotificationTests(APITestCase):
         # Run command second time - should not send again
         call_command("send_event_reminders")
         self.assertEqual(mock_reminder.call_count, 1)
+
+    def test_telegram_link_with_username_and_validation(self):
+        """telegram_username yuborilganda saqlanadi va noto'g'ri format rad etiladi."""
+        bad_res = self.client.post("/api/v1/telegram/link/", {"telegram_username": "ab"})
+        self.assertEqual(bad_res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("telegram_username", bad_res.data)
+
+        ok_res = self.client.post("/api/v1/telegram/link/", {"telegram_username": "@Ali_Dev"})
+        self.assertEqual(ok_res.status_code, status.HTTP_200_OK)
+        self.assertIn("bot_url", ok_res.data)
+        self.assertIn("link_token", ok_res.data)
+        self.assertEqual(ok_res.data["telegram_username"], "Ali_Dev")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.telegram_username, "Ali_Dev")
+
+    def test_telegram_confirm_checks_username_match(self):
+        """Kiritilgan telegram_username boshqa bot useridan tasdiqlansa rad etiladi."""
+        self.client.post("/api/v1/telegram/link/", {"telegram_username": "Ali_Dev"})
+        self.user.refresh_from_db()
+        token = self.user.telegram_link_token
+
+        self.client.force_authenticate(user=None)
+        secret = getattr(settings, "BOT_API_SECRET", "super-secret-bot-key-2026")
+        headers = {"HTTP_X_BOT_SECRET": secret}
+
+        mismatch_res = self.client.post(
+            "/api/v1/telegram/confirm/",
+            {"token": token, "chat_id": 555666, "username": "other_user"},
+            **headers,
+        )
+        self.assertEqual(mismatch_res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(mismatch_res.data["code"], "username_mismatch")
+
+        match_res = self.client.post(
+            "/api/v1/telegram/confirm/",
+            {"token": token, "chat_id": 555666, "username": "ali_dev"},
+            **headers,
+        )
+        self.assertEqual(match_res.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.telegram_chat_id, 555666)
+
+    def test_telegram_unlink_clears_chat_id(self):
+        """DELETE /telegram/link/ chat_id ni tozalaydi."""
+        self.user.telegram_chat_id = 777888
+        self.user.save()
+        res = self.client.delete("/api/v1/telegram/link/")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertIsNone(self.user.telegram_chat_id)

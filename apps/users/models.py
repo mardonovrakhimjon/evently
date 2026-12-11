@@ -65,6 +65,12 @@ class User(AbstractUser):
         blank=True,
         unique=True,
     )
+    telegram_username = models.CharField(
+        _("telegram username"),
+        max_length=64,
+        null=True,
+        blank=True,
+    )
     telegram_link_token = models.CharField(
         _("telegram link token"),
         max_length=64,
@@ -89,6 +95,10 @@ class User(AbstractUser):
     @property
     def is_admin(self):
         return self.role == self.Role.ADMIN or self.is_superuser
+
+    @property
+    def is_telegram_linked(self):
+        return bool(self.telegram_chat_id)
 
     @property
     def full_name(self):

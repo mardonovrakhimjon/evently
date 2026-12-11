@@ -2,7 +2,11 @@ import httpx
 from bot.config import BACKEND_API_URL, BOT_API_SECRET
 
 
-async def confirm_telegram_link(token: str, chat_id: int) -> tuple[bool, str]:
+async def confirm_telegram_link(
+    token: str,
+    chat_id: int,
+    username: str | None = None,
+) -> tuple[bool, str]:
     """
     Calls backend /telegram/confirm/ with X-Bot-Secret header to link chat_id.
     """
@@ -14,6 +18,8 @@ async def confirm_telegram_link(token: str, chat_id: int) -> tuple[bool, str]:
         "token": token,
         "chat_id": chat_id,
     }
+    if username:
+        payload["username"] = username
 
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:

@@ -166,3 +166,57 @@ class EventTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertEqual(len(res.data["results"]), 1)
         self.assertEqual(res.data["results"][0]["email"], self.user.email)
+
+    def test_filter_events_by_workshop_type(self):
+        """event_type=workshop bo'yicha filtrlash 200 qaytaradi."""
+        now = timezone.now()
+        Event.objects.create(
+            title="Workshop Event",
+            description="Hands-on workshop",
+            event_type=Event.EventType.WORKSHOP,
+            location="Room 2",
+            start_at=now + timedelta(days=3),
+            end_at=now + timedelta(days=3, hours=2),
+        )
+        res = self.client.get(f"{self.events_url}?event_type=workshop")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res.data["results"]), 1)
+        self.assertEqual(res.data["results"][0]["event_type"], "workshop")
+
+    def test_admin_can_edit_event_and_list_includes_details(self):
+        """Admin tadbirni tahrirlay oladi va ro'yxatda description/registered_count qaytadi."""
+        self.client.force_authenticate(user=self.admin)
+        now = timezone.now()
+        event = Event.objects.create(
+            title="Initial Event",
+            description="Initial desc",
+            event_type=Event.EventType.SEMINAR,
+            location="Room 1",
+            start_at=now + timedelta(days=3),
+            end_at=now + timedelta(days=3, hours=2),
+            capacity=10,
+            created_by=self.admin,
+        )
+        patch_res = self.client.patch(
+            f"{self.events_url}{event.id}/",
+            {
+                "title": "Updated Event",
+                "event_type": "training",
+                "status": "closed",
+                "capacity": None,
+            },
+            format="json",
+        )
+        self.assertEqual(patch_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(patch_res.data["title"], "Updated Event")
+        self.assertEqual(patch_res.data["event_type"], "training")
+        self.assertEqual(patch_res.data["status"], "closed")
+        self.assertIsNone(patch_res.data["capacity"])
+
+        list_res = self.client.get(f"{self.events_url}?page_size=50")
+        self.assertEqual(list_res.status_code, status.HTTP_200_OK)
+        item = list_res.data["results"][0]
+        self.assertIn("description", item)
+        self.assertIn("end_at", item)
+        self.assertIn("registered_count", item)
+        self.assertIn("is_finished", item)

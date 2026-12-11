@@ -29,6 +29,7 @@ services:
     env_file:
       - .env
     environment:
+      - RUN_MIGRATIONS=true
       - USE_SQLITE=False
       - DB_ENGINE=django.db.backends.postgresql
       - DB_HOST=db
@@ -40,6 +41,11 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/api/docs/"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
     volumes:
       - static_volume:/app/staticfiles
 
@@ -53,6 +59,7 @@ services:
       - .env
     environment:
       - BACKEND_API_URL=http://web:8000/api/v1
+      - RUN_MIGRATIONS=false
       - USE_SQLITE=False
       - DB_ENGINE=django.db.backends.postgresql
       - DB_HOST=db
@@ -62,7 +69,7 @@ services:
       - DB_PASSWORD=${DB_PASSWORD:-postgres}
     depends_on:
       web:
-        condition: service_started
+        condition: service_healthy
 
   # 4. Periodic Reminder Worker (send_event_reminders)
   reminder-worker:
@@ -73,6 +80,7 @@ services:
     env_file:
       - .env
     environment:
+      - RUN_MIGRATIONS=false
       - USE_SQLITE=False
       - DB_ENGINE=django.db.backends.postgresql
       - DB_HOST=db
@@ -83,7 +91,7 @@ services:
       - BACKEND_API_URL=http://web:8000/api/v1
     depends_on:
       web:
-        condition: service_started
+        condition: service_healthy
 
 volumes:
   postgres_data:

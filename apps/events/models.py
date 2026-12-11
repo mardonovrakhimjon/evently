@@ -9,6 +9,7 @@ class Event(models.Model):
         SEMINAR = "seminar", "Seminar"
         MASTERCLASS = "masterclass", "Masterclass"
         TRAINING = "training", "Training"
+        WORKSHOP = "workshop", "Workshop"
 
     class Status(models.TextChoices):
         OPEN = "open", "Open"

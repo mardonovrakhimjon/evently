@@ -13,7 +13,9 @@ class EventShortSerializer(serializers.ModelSerializer):
 
 
 class EventListSerializer(serializers.ModelSerializer):
+    registered_count = serializers.SerializerMethodField()
     available_seats = serializers.SerializerMethodField()
+    is_finished = serializers.BooleanField(read_only=True)
     is_registered = serializers.SerializerMethodField()
 
     class Meta:
@@ -21,14 +23,22 @@ class EventListSerializer(serializers.ModelSerializer):
         fields = (
             "id",
             "title",
+            "description",
             "event_type",
             "location",
             "start_at",
+            "end_at",
             "capacity",
+            "registered_count",
             "available_seats",
             "status",
+            "is_finished",
             "is_registered",
         )
+
+    @extend_schema_field(serializers.IntegerField())
+    def get_registered_count(self, obj):
+        return obj.get_registered_count()
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_available_seats(self, obj):
@@ -100,7 +110,7 @@ class EventCreateUpdateSerializer(serializers.ModelSerializer):
             "status",
             "created_at",
         )
-        read_only_fields = ("id", "status", "created_at")
+        read_only_fields = ("id", "created_at")
 
     def validate_capacity(self, value):
         if value is not None and value < 1:
